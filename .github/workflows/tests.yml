@@ -136,6 +136,12 @@ jobs:
       - name: Install root dependencies
         run: composer install --no-interaction --no-progress
 
+      # laravel 骨架 dev 依赖 pint ^1.24；composer 2.9 默认拦截其安全公告影响的 <1.32.2 版本，
+      # 剩余安全版要求 php ^8.3，导致 php 8.2 解析失败。e2e 不执行 pint，关闭拦截保留 8.2 覆盖。
+      - name: Allow insecure pint for e2e on PHP 8.2
+        if: matrix.php == 8.2
+        run: composer config --global audit.block-insecure false
+
       # 不缓存 e2e/laravel（可抛弃的生成目录）
       - name: Setup laravel e2e app
         run: vendor/bin/e2e-setup install laravel
