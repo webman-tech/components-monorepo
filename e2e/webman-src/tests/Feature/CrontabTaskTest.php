@@ -9,37 +9,45 @@ test('定时任务进程随 server 启动并按 cron 调度执行', function () 
     $this->webmanServer()->ensureStarted();
 
     $runtimePath = $this->webmanRuntimePath();
+    $target = $runtimePath . '/crontab-task-e2e.log';
     $initial = e2e_crontab_task_count($runtimePath);
 
     // cron 为 */1 * * * * *（每秒），跨过整分钟后必然增长
-    $current = $this->webmanWaitFor(function () use ($initial, $runtimePath) {
-        clearstatcache();
-        $count = e2e_crontab_task_count($runtimePath);
+    $current = e2e_wait_for_with_diagnostics(
+        fn() => $this->webmanWaitFor(function () use ($initial, $runtimePath) {
+            clearstatcache();
+            $count = e2e_crontab_task_count($runtimePath);
 
-        return $count > $initial ? $count : false;
-    }, 60 - (int)date('s') + 10, 0.3);
+            return $count > $initial ? $count : false;
+        }, 60 - (int)date('s') + 10, 0.3),
+        $runtimePath,
+        $target,
+        'crontab task log',
+    );
 
     expect($current)->toBeGreaterThan($initial);
 });
 
 test('任务执行日志经 LogTrait 写入配置的 channel', function () {
     // 先确保任务真实执行过（覆盖跨分钟等待）
-    $this->webmanWaitFor(function () {
-        return e2e_crontab_task_count($this->webmanRuntimePath()) > 0;
-    }, 60 - (int)date('s') + 10, 0.3);
-
-    // default channel（RotatingFileHandler）的实际文件名为 webman-{date}.log
-    $logFile = $this->webmanRuntimePath('logs/webman-' . date('Y-m-d') . '.log');
-
-    // 副作用行写入时 start/end 可能尚未全部落盘（同一执行内：start → 副作用行 → end），轮询等待
-    $content = $this->webmanWaitFor(function () use ($logFile) {
-        $content = is_file($logFile) ? (string)file_get_contents($logFile) : '';
-
-        return str_contains($content, EchoCronTask::class . ':start')
-            && str_contains($content, EchoCronTask::class . ':end') ? $content : false;
-    }, 5, 0.2);
+    $runtimePath = $this->webmanRuntimePath();
+    $target = $runtimePath . '/crontab-task-e2e.log';
+    e2e_wait_for_with_diagnostics(
+        fn() => $this->webmanWaitFor(function () use ($runtimePath) {
+            return e2e_crontab_task_count($runtimePath) > 0;
+        }, 60 - (int)date('s') + 10, 0.3),
+        $runtimePath,
+        $target,
+        'crontab task log',
+    );
 
     // LogTrait 默认 log_class=true，消息格式为 {taskClass}:{msg}
+    $content = e2e_wait_for_log_content(
+        $runtimePath,
+        'webman',
+        [EchoCronTask::class . ':start', EchoCronTask::class . ':end'],
+    );
+
     expect($content)->toContain(EchoCronTask::class . ':start')
         ->and($content)->toContain(EchoCronTask::class . ':end');
 });
