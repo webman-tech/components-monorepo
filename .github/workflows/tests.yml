@@ -16,6 +16,8 @@ jobs:
   phpunit:
     runs-on: ubuntu-latest
     strategy:
+      # 单个 PHP 版本失败不取消矩阵内其他版本，便于一次看到全部结果
+      fail-fast: false
       matrix:
         php: [ 8.2, 8.3, 8.4, 8.5 ]
         stability: [
@@ -61,6 +63,8 @@ jobs:
   e2e-webman:
     runs-on: ubuntu-latest
     strategy:
+      # 单个 PHP 版本失败不取消矩阵内其他版本，便于一次看到全部结果
+      fail-fast: false
       matrix:
         php: [ 8.2, 8.3, 8.4, 8.5 ]
 
@@ -104,6 +108,8 @@ jobs:
   e2e-laravel:
     runs-on: ubuntu-latest
     strategy:
+      # 单个 PHP 版本失败不取消矩阵内其他版本，便于一次看到全部结果
+      fail-fast: false
       matrix:
         php: [ 8.2, 8.3, 8.4, 8.5 ]
 
